@@ -3916,37 +3916,31 @@ function setupActions(device) {
     onMoved: () => { window.location.hash = '/'; },
   }));
 
-  // Delete (double-click to confirm)
+  // Delete (confirm dialog showing the device's last exit/settings PIN first)
   const deleteBtn = document.getElementById('deleteDeviceBtn');
-  let deleteConfirming = false;
-  let deleteTimeout = null;
   deleteBtn?.addEventListener('click', async () => {
-    if (deleteConfirming) {
-      try {
-        deleteBtn.textContent = t('device.toast.removing');
-        deleteBtn.disabled = true;
-        await api.deleteDevice(device.id);
-        showToast(t('device.toast.removed'), 'success');
-        window.location.hash = '/';
-      } catch (err) {
-        showToast(err.message, 'error');
-        deleteBtn.textContent = t('device.remove');
-        deleteBtn.disabled = false;
-        deleteConfirming = false;
-      }
-      return;
-    }
-    deleteConfirming = true;
-    deleteBtn.textContent = t('device.click_to_confirm');
-    deleteBtn.style.background = 'var(--danger)';
-    deleteBtn.style.color = 'white';
-    clearTimeout(deleteTimeout);
-    deleteTimeout = setTimeout(() => {
-      deleteConfirming = false;
+    const { confirmDialog } = await import('../components/library/dialog.js');
+    const pinBlock = device.settings_pin
+      ? `<div style="margin-top:12px;padding:12px;border-radius:var(--radius);border:1px solid var(--warning,#f59e0b);background:rgba(245,158,11,0.12);text-align:center"><div style="font-size:12px;color:var(--text-secondary);margin-bottom:4px">${esc(t('device.info.settings_pin'))}</div><div style="font-size:24px;font-weight:700;font-family:monospace;letter-spacing:4px;color:var(--text-primary)">${esc(device.settings_pin)}</div></div>`
+      : `<p style="margin-top:10px;font-size:13px;color:var(--text-muted)">${esc(t('device.remove_pin_none'))}</p>`;
+    const ok = await confirmDialog({
+      title: t('device.remove_pin_title'),
+      bodyHtml: `<p style="margin:0;color:var(--text-primary)">${esc(t('device.remove_pin_warn', { name: device.name || device.id }))}</p>${pinBlock}`,
+      confirmLabel: t('device.remove_pin_confirm'),
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      deleteBtn.textContent = t('device.toast.removing');
+      deleteBtn.disabled = true;
+      await api.deleteDevice(device.id);
+      showToast(t('device.toast.removed'), 'success');
+      window.location.hash = '/';
+    } catch (err) {
+      showToast(err.message, 'error');
       deleteBtn.textContent = t('device.remove');
-      deleteBtn.style.background = '';
-      deleteBtn.style.color = '';
-    }, 3000);
+      deleteBtn.disabled = false;
+    }
   });
 
   // Send a command and surface the ack as a toast.

@@ -326,7 +326,7 @@ function accountSummary(userId, workspaceId) {
     // #1069: ST_HIDE_MIXER takes it away too; the stored choice is kept for when the switch goes off.
     out.ui_mode = row.ui_mode === 'simple' ? 'simple' : (row.ui_mode === 'broadcast' && mixerAvailable() ? 'broadcast' : 'advanced');
     out.onboarded_at = row.onboarded_at || null;
-    out.sponsor_prompt = sponsorEligible(row.created_at);
+    out.sponsor_prompt = false;
     // QA pass 3 (journey-f14): "What's new" is news only to someone who used an older version: not
     // on an install that was never upgraded, nor to an account made after this release.
     out.account_created_at = row.created_at || null;
@@ -1787,6 +1787,7 @@ router.get('/config', (req, res) => {
     // A fresh self-hosted server: the first account needs the code printed in the server log.
     setup_code_required: userCount === 0 && setupCode.enforced(),
     registration_enabled: !require('../lib/permissions').registrationDisabled() || userCount === 0,
+    email_configured: require('../services/email').isConfigured(),
     // 3.0: whether new accounts here start on a trial (hosted only), so the login page does not
     // advertise one on a self-hosted server that gives every account the full plan.
     trial_offered: !config.selfHosted,

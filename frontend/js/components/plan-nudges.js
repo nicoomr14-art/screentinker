@@ -128,40 +128,13 @@ function sponsorSnoozed() {
   } catch { return false; }
 }
 
-export function sponsorBannerVisible(user) {
-  if (!user || !user.self_hosted || !user.sponsor_prompt) return false;
-  if (inManagerApp()) return false; // Play policy: no donation asks in the app (Settings > About in a browser)
-  if (!isPlatformAdmin(user) || String(user.id || '').includes(':')) return false;
-  if (!user.onboarded_at) return false;
-  if (/^#\/(onboarding|add-screen)/.test(window.location.hash || '')) return false;
-  return !sponsorSnoozed();
+export function sponsorBannerVisible() {
+  return false;
 }
 
-export function updateSponsorBanner(user = cachedUser()) {
+export function updateSponsorBanner() {
   const existing = document.getElementById(SPONSOR_ID);
-  if (!sponsorBannerVisible(user)) { if (existing) existing.remove(); return; }
-  if (existing) return;
-  const host = document.getElementById('banners');
-  if (!host) return;
-  const b = el('div', { id: SPONSOR_ID, class: 'trial-banner trial-banner--sponsor', role: 'status' });
-  b.appendChild(el('span', { class: 'trial-banner-text' }, t('sponsor.banner.text')));
-  b.appendChild(el('a', { class: 'btn btn-sm trial-banner-cta', href: SPONSOR_URL, target: '_blank', rel: 'noopener' }, t('sponsor.banner.cta')));
-  const snooze = (value) => () => {
-    try { localStorage.setItem(SPONSOR_KEY, value); } catch { /* shows again next load */ }
-    b.remove();
-  };
-  const later = el('button', { type: 'button', class: 'trial-banner-link' }, t('sponsor.banner.later'));
-  later.addEventListener('click', snooze(String(Date.now() + SPONSOR_SNOOZE_DAYS * 86400000)));
-  b.appendChild(later);
-  const never = el('button', { type: 'button', class: 'trial-banner-link' }, t('sponsor.banner.never'));
-  never.addEventListener('click', snooze('never'));
-  b.appendChild(never);
-  // Opening the sponsors page counts as an answer: no point asking again next week.
-  b.querySelector('.trial-banner-cta').addEventListener('click', snooze(String(Date.now() + 180 * 86400000)));
-  const close = el('button', { type: 'button', class: 'trial-banner-close', 'aria-label': t('sponsor.banner.later'), title: t('sponsor.banner.later') }, '×');
-  close.addEventListener('click', snooze(String(Date.now() + SPONSOR_SNOOZE_DAYS * 86400000)));
-  b.appendChild(close);
-  host.appendChild(b);
+  if (existing) existing.remove();
 }
 
 // ---------------------------------------------------------------------------------------------

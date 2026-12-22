@@ -155,7 +155,7 @@ export async function render(container) {
               ${PASSKEY_ICON} ${esc(t('passkey.signin'))}
             </button>
             ` : ''}
-            ${!isSetup ? `
+            ${!isSetup && config.email_configured !== false ? `
             <p style="text-align:center;margin-top:10px">
               <a href="#" id="forgotLink" style="color:var(--text-secondary);font-size:12px;text-decoration:none">${t('auth.forgot_password')}</a>
             </p>
@@ -895,7 +895,7 @@ function setupHandlers(container, config, isSetup, passkeyUsable = false) {
     const forgot = document.getElementById('forgotLink');
     if (forgot) {
       const wrap = forgot.parentElement && forgot.parentElement.tagName === 'P' ? forgot.parentElement : forgot;
-      wrap.style.display = ssoOnlyDomain || ldapDomain ? 'none' : '';
+      wrap.style.display = ssoOnlyDomain || ldapDomain || config.email_configured === false ? 'none' : '';
     }
   }
 
@@ -1174,6 +1174,7 @@ function onAuthSuccess(data) {
   if (!data || !data.token) return;
   localStorage.setItem('token', data.token);
   localStorage.setItem('user', JSON.stringify(data.user));
+  try { localStorage.setItem('st_last_activity', String(Date.now())); } catch {}
   /*
    * ⚠️ replaceState, never `location.hash = '#/'`. Assigning the hash fires hashchange, and route()
    * then runs in THIS page while the reload is still on its way: it picked up a stashed invite

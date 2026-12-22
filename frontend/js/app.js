@@ -1232,10 +1232,7 @@ function updateSidebarUser() {
 
   document.getElementById('langMenuBtn')?.addEventListener('click', () => openLanguageDialog());
   document.getElementById('logoutBtn')?.addEventListener('click', () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    window.location.hash = '#/login';
-    window.location.reload();
+    performLogout();
   });
 }
 
@@ -1524,6 +1521,61 @@ async function checkVersion() {
 checkVersion(); // Fire first poll immediately
 setInterval(checkVersion, 15000);
 
+const IDLE_TIMEOUT_MS = 10 * 60 * 1000;
+const LAST_ACTIVITY_KEY = 'st_last_activity';
+let lastActivityWriteAt = 0;
+
+function performLogout() {
+  try {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    localStorage.removeItem(LAST_ACTIVITY_KEY);
+    localStorage.removeItem('st_upload_sessions');
+    sessionStorage.clear();
+    if (window.caches && typeof window.caches.keys === 'function') {
+      window.caches.keys().then((keys) => Promise.all(keys.map((k) => window.caches.delete(k)))).catch(() => {});
+    }
+  } catch {}
+  window.location.hash = '#/login';
+  window.location.reload();
+}
+
+function recordActivity(force = false) {
+  if (!localStorage.getItem('token')) return;
+  const now = Date.now();
+  if (!force && now - lastActivityWriteAt < 10000) return;
+  lastActivityWriteAt = now;
+  try { localStorage.setItem(LAST_ACTIVITY_KEY, String(now)); } catch {}
+}
+
+function checkIdleTimeout() {
+  if (!localStorage.getItem('token')) return false;
+  let last = 0;
+  try { last = Number(localStorage.getItem(LAST_ACTIVITY_KEY)) || 0; } catch {}
+  if (!last) {
+    recordActivity(true);
+    return false;
+  }
+  if (Date.now() - last >= IDLE_TIMEOUT_MS) {
+    performLogout();
+    return true;
+  }
+  return false;
+}
+
+if (isAuthenticated()) {
+  if (!checkIdleTimeout()) {
+    recordActivity(true);
+  }
+  ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click'].forEach((evt) => {
+    window.addEventListener(evt, () => recordActivity(false), { passive: true });
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkIdleTimeout();
+  });
+  setInterval(checkIdleTimeout, 30000);
+}
+
 // Session timeout warning - check JWT expiry every minute
 if (isAuthenticated()) {
   setInterval(() => {
@@ -1534,10 +1586,7 @@ if (isAuthenticated()) {
       const expiresIn = (payload.exp * 1000) - Date.now();
       const minutesLeft = Math.floor(expiresIn / 60000);
       if (minutesLeft <= 0) {
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
-        window.location.hash = '#/login';
-        window.location.reload();
+        performLogout();
       } else if (minutesLeft <= 30 && minutesLeft % 10 === 0) {
         // Warn at 30, 20, 10 minutes
         const toast = document.getElementById('toastContainer');
@@ -1545,7 +1594,7 @@ if (isAuthenticated()) {
           const warn = document.createElement('div');
           warn.className = 'toast info session-warn';
           warn.innerHTML = `<span>${esc(tn('app.session_expires', minutesLeft))} <a href="#/login" style="color:var(--accent);text-decoration:underline">${esc(t('app.relogin'))}</a></span>`;
-          warn.querySelector('a').addEventListener('click', () => { localStorage.removeItem('token'); localStorage.removeItem('user'); });
+          warn.querySelector('a').addEventListener('click', () => { performLogout(); });
           toast.appendChild(warn);
           setTimeout(() => warn.remove(), 10000);
         }
